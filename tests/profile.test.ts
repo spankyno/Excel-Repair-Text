@@ -105,6 +105,33 @@ describe('analyzeGrid', () => {
     expect(changes[0].address).toBe('A1');
   });
 
+  it('informe tipo SAP: cabecera en la fila 6 y cuentas protegidas', () => {
+    const { sheet, changes } = analyzeGrid(
+      'Datos',
+      grid([
+        ['Empresa de ejemplo Balance Hora 15:17'],
+        ['Madrid Ledger Pág. 1'],
+        [null],
+        ['Sociedad', null, null, null, null, '7690', 'División', null, '****'],
+        [null],
+        [null, 'S', 'Soc.', 'Div.', 'Textos', null, null, null, null, 'Periodo', null, 'Comparación'],
+        [null, null, null, null, null, null, null, null, null, '(2026.01-2026.11)'],
+        [null],
+        [null, null, '7690', null, '6010000000', null, null, 'Compras', null, null, '107.810,02'],
+        [null, null, '7690', null, '6020000000', null, null, 'Otros', null, null, '210.011,77'],
+        [null, null, '7690', null, '6110000000', null, null, 'Variación', null, null, '10.653,37'],
+      ]),
+    );
+    const byAddress = new Map(changes.map((c) => [c.address, c]));
+    // Importe intacto en su columna.
+    expect(byAddress.get('K9')?.value).toBe(107810.02);
+    expect(byAddress.get('K9')?.status).toBe('convertir');
+    // Cuenta contable y sociedad: protegidas, no se convierten.
+    expect(byAddress.get('E9')?.status).toBe('protegida');
+    expect(byAddress.get('C9')?.status).toBe('protegida');
+    expect(sheet.columns[4].profile).toBe('identificador');
+  });
+
   it('texto normal no genera cambios', () => {
     const { changes } = analyzeGrid(
       'Hoja',

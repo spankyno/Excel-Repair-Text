@@ -50,6 +50,26 @@ describe('detectDelimiter y parseDelimited', () => {
     expect(detectDelimiter('a,b,c\n1,2,3')).toBe(',');
   });
 
+  it('informe tabulado tipo SAP: la coma decimal no es el separador', () => {
+    // Tabuladores de maquetación irregulares e importes con coma decimal en
+    // cada fila: la coma parece más consistente, pero partir por ella
+    // trocea cada importe (107.810,02 -> 107.810 | 02).
+    const informe = [
+      'Empresa de ejemplo\t\tBalance\t\tHora 15:17',
+      '\tSoc.\tCuenta\tTexto\t\t\tPeriodo\t\tComparación\t\tDesviación',
+      '\t\t7690\t\t6010000000\t\tCompras\t\t\t     107.810,02\t\t     107.779,07\t\t          30,95',
+      '\t\t7690\t\t6020000000\t\tOtros aprovisionamientos\t\t\t     210.011,77\t\t     184.722,49\t\t      25.289,28\t\t  13,7',
+      '\t\t7690\t\t6110000000\t\tVariación existencias\t\t\t      10.653,37\t\t-378,38\t\t      11.031,75\t\t2915,5',
+    ].join('\r\n');
+    expect(detectDelimiter(informe)).toBe('\t');
+    const rows = parseDelimited(informe, '\t');
+    expect(rows[2]).toContain('     107.810,02');
+  });
+
+  it('CSV español con punto y coma y coma decimal', () => {
+    expect(detectDelimiter('Cliente;Importe\nAna;1.234,56\nLuis;98,40')).toBe(';');
+  });
+
   it('comillas con separador y salto dentro de la celda', () => {
     const rows = parseDelimited('nombre;nota\n"Ana; la grande";"línea 1\nlínea 2"\nLuis;ok', ';');
     expect(rows).toEqual([
