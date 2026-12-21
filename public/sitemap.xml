@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-  <url><loc>https://excel-repair-text.example/</loc></url>
-  <url><loc>https://excel-repair-text.example/acerca-de/</loc></url>
-  <url><loc>https://excel-repair-text.example/privacidad/</loc></url>
-  <url><loc>https://excel-repair-text.example/licencia/</loc></url>
+  <url><loc>https://excel-repair-text.vercel.app/</loc><lastmod>2026-12-21</lastmod><changefreq>monthly</changefreq><priority>1.0</priority></url>
+  <url><loc>https://excel-repair-text.vercel.app/acerca-de/</loc><lastmod>2026-12-21</lastmod><changefreq>monthly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://excel-repair-text.vercel.app/privacidad/</loc><lastmod>2026-12-21</lastmod><changefreq>yearly</changefreq><priority>0.3</priority></url>
+  <url><loc>https://excel-repair-text.vercel.app/licencia/</loc><lastmod>2026-12-21</lastmod><changefreq>yearly</changefreq><priority>0.3</priority></url>
 </urlset>

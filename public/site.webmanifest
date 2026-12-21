@@ -1,1 +1,24 @@
-{"background_color":"#0a0a0c","description":"Repara números y fechas guardados como texto en tus hojas de cálculo, en tu navegador.","display":"standalone","icons":[{"purpose":"any","sizes":"any","src":"/favicon.svg","type":"image/svg+xml"}],"lang":"es","name":"Excel Repair Text","short_name":"Excel Repair Text","start_url":"/","theme_color":"#0a0a0c"}
+{
+  "name": "Excel Repair Text",
+  "short_name": "Excel Repair",
+  "description": "Repara números y fechas guardados como texto en tus hojas de cálculo, en tu navegador.",
+  "lang": "es",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#0a0a0c",
+  "theme_color": "#0a0a0c",
+  "categories": ["utilities", "productivity", "business"],
+  "icons": [
+    { "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ],
+  "screenshots": [
+    {
+      "src": "/og-image.png",
+      "sizes": "1200x630",
+      "type": "image/png",
+      "form_factor": "wide",
+      "label": "Excel Repair Text: repara archivos Excel y convierte texto en números"
+    }
+  ]
+}
