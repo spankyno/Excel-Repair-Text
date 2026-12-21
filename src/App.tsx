@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowRight,
   Check,
@@ -24,7 +24,17 @@ import { columnTotals } from './lib/profile';
 import { buildReport } from './lib/report';
 import { SAMPLE_CSV, SAMPLE_FILE_NAME } from './lib/sample';
 import type { Analysis, CellChange, DecisionStatus, ProgressInfo } from './lib/types';
-import { AcercaDe, Licencia, Privacidad } from './pages/InfoPages';
+// Páginas informativas en un chunk aparte: la herramienta (portada) no paga
+// su peso en la primera carga, que es lo que miden los Core Web Vitals.
+const AcercaDe = lazy(() =>
+  import('./pages/InfoPages').then((m) => ({ default: m.AcercaDe })),
+);
+const Privacidad = lazy(() =>
+  import('./pages/InfoPages').then((m) => ({ default: m.Privacidad })),
+);
+const Licencia = lazy(() =>
+  import('./pages/InfoPages').then((m) => ({ default: m.Licencia })),
+);
 import type { WorkerRequest, WorkerResponse } from './worker/repair.worker';
 
 type Phase = 'idle' | 'analyzing' | 'preview' | 'applying' | 'done' | 'error';
@@ -767,15 +777,17 @@ export default function App() {
     <div className="app">
       <Header />
       <main>
-        {path === '/acerca-de' ? (
-          <AcercaDe />
-        ) : path === '/privacidad' ? (
-          <Privacidad />
-        ) : path === '/licencia' ? (
-          <Licencia />
-        ) : (
-          <Tool />
-        )}
+        <Suspense fallback={null}>
+          {path === '/acerca-de' ? (
+            <AcercaDe />
+          ) : path === '/privacidad' ? (
+            <Privacidad />
+          ) : path === '/licencia' ? (
+            <Licencia />
+          ) : (
+            <Tool />
+          )}
+        </Suspense>
       </main>
       <Footer />
     </div>
