@@ -3,16 +3,19 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="google-site-verification" content="MEiDmnJOvnWITHUi0HCLxuoulOEm0oTM4fwQMugxoyY" />
+    <meta name="author" content="Aitor Sánchez Gutiérrez" />
+    <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1" />
+    <link rel="preconnect" href="https://aitors-hub-dashboard.asanchezgu.workers.dev" crossorigin />
     <script src="/theme-init.js"></script>
     <title>Excel Repair Text — Repara números guardados como texto en Excel, gratis</title>
     <meta
       name="description"
       content="Convierte números y fechas guardados como texto en números de verdad, en todas las hojas, conservando estilos y fórmulas. Gratis, sin registro y sin subir tu archivo: todo ocurre en tu navegador."
     />
-    <!-- Al desplegar: sustituir excel-repair-text.example por el dominio real en este
-         archivo, en acerca-de/, privacidad/, licencia/, public/robots.txt y
-         public/sitemap.xml (buscar y reemplazar). -->
-    <link rel="canonical" href="https://excel-repair-text.example/" />
+    <link rel="canonical" href="https://excel-repair-text.vercel.app/" />
+    <link rel="alternate" hreflang="es" href="https://excel-repair-text.vercel.app/" />
+    <link rel="alternate" hreflang="x-default" href="https://excel-repair-text.vercel.app/" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="manifest" href="/site.webmanifest" />
     <meta name="theme-color" content="#0a0a0c" />
@@ -24,8 +27,8 @@
       property="og:description"
       content="Repara números y fechas guardados como texto en tus hojas de cálculo, en todas las hojas y sin subir el archivo."
     />
-    <meta property="og:url" content="https://excel-repair-text.example/" />
-    <meta property="og:image" content="https://excel-repair-text.example/og-image.png" />
+    <meta property="og:url" content="https://excel-repair-text.vercel.app/" />
+    <meta property="og:image" content="https://excel-repair-text.vercel.app/og-image.png" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <meta property="og:image:type" content="image/png" />
@@ -34,34 +37,94 @@
       content="Excel Repair Text: repara archivos Excel y convierte texto en números"
     />
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:image" content="https://excel-repair-text.example/og-image.png" />
+    <meta name="twitter:image" content="https://excel-repair-text.vercel.app/og-image.png" />
     <meta
       name="twitter:image:alt"
       content="Excel Repair Text: repara archivos Excel y convierte texto en números"
     />
     <script type="application/ld+json">
-      {
-        "@context": "https://schema.org",
-        "@type": "WebApplication",
-        "name": "Excel Repair Text",
-        "url": "https://excel-repair-text.example/",
-        "applicationCategory": "BusinessApplication",
-        "operatingSystem": "Web",
-        "image": "https://excel-repair-text.example/og-image.png",
-        "featureList": "Reparación de números y fechas guardados como texto en todas las hojas, perfilado por columna, identificadores protegidos, vista previa con diff, informe de reparación, procesamiento 100 % local",
-        "inLanguage": "es",
-        "description": "Repara números y fechas guardados como texto en hojas de cálculo (.xlsx, .xls defectuoso, CSV y TSV) directamente en el navegador, sin subir el archivo a ningún servidor.",
-        "offers": { "@type": "Offer", "price": "0", "priceCurrency": "EUR" },
-        "author": {
-          "@type": "Person",
-          "name": "Aitor Sánchez Gutiérrez",
-          "url": "https://aitorsanchez.pages.dev/"
-        }
-      }
+{
+      "@context": "https://schema.org",
+      "@graph": [
+            {
+                  "@type": "WebSite",
+                  "@id": "https://excel-repair-text.vercel.app/#sitio",
+                  "name": "Excel Repair Text",
+                  "url": "https://excel-repair-text.vercel.app/",
+                  "inLanguage": "es",
+                  "publisher": {
+                        "@id": "https://excel-repair-text.vercel.app/#autor"
+                  }
+            },
+            {
+                  "@type": "WebApplication",
+                  "@id": "https://excel-repair-text.vercel.app/#aplicacion",
+                  "name": "Excel Repair Text",
+                  "alternateName": "Reparador de números guardados como texto en Excel",
+                  "url": "https://excel-repair-text.vercel.app/",
+                  "applicationCategory": "UtilitiesApplication",
+                  "applicationSubCategory": "Spreadsheet repair",
+                  "operatingSystem": "Any (web browser)",
+                  "browserRequirements": "Requires JavaScript",
+                  "image": "https://excel-repair-text.vercel.app/og-image.png",
+                  "screenshot": "https://excel-repair-text.vercel.app/og-image.png",
+                  "inLanguage": "es",
+                  "isAccessibleForFree": true,
+                  "description": "Repara números y fechas guardados como texto en hojas de cálculo (.xlsx, .xls defectuoso de texto tabulado, CSV y TSV) en todas las hojas, conservando estilos y fórmulas, directamente en el navegador sin subir el archivo a ningún servidor.",
+                  "featureList": [
+                        "Números y fechas guardados como texto convertidos a valores reales",
+                        "Todas las hojas del libro",
+                        "Estilos, fórmulas, anchos y celdas combinadas conservados",
+                        "Perfilado por columna con formato español e inglés",
+                        "Códigos e identificadores protegidos",
+                        "Vista previa antes/después con totales por columna",
+                        "Informe de reparación descargable",
+                        "Procesamiento 100 % local, sin registro"
+                  ],
+                  "offers": {
+                        "@type": "Offer",
+                        "price": "0",
+                        "priceCurrency": "EUR",
+                        "availability": "https://schema.org/InStock"
+                  },
+                  "author": {
+                        "@id": "https://excel-repair-text.vercel.app/#autor"
+                  },
+                  "creator": {
+                        "@id": "https://excel-repair-text.vercel.app/#autor"
+                  },
+                  "publisher": {
+                        "@id": "https://excel-repair-text.vercel.app/#autor"
+                  },
+                  "license": "https://opensource.org/licenses/MIT"
+            },
+            {
+                  "@type": "Person",
+                  "@id": "https://excel-repair-text.vercel.app/#autor",
+                  "name": "Aitor Sánchez Gutiérrez",
+                  "url": "https://aitorsanchez.pages.dev",
+                  "sameAs": [
+                        "https://aitorsanchez.pages.dev",
+                        "https://aitorhub.vercel.app/"
+                  ],
+                  "contactPoint": {
+                        "@type": "ContactPoint",
+                        "url": "https://aitorsanchez.pages.dev/contacto",
+                        "contactType": "customer support",
+                        "availableLanguage": "es"
+                  }
+            }
+      ]
+}
     </script>
   </head>
   <body>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
+    <script src="https://aitors-hub-dashboard.asanchezgu.workers.dev/tracker.js"
+        data-app="excel-repair-text"
+        data-key="ak_f3face4b4f4c41eb9a60017948fc8f97"
+        async>
+    </script>
   </body>
 </html>

@@ -43,15 +43,12 @@ Lucide para iconos. Sin variables de entorno.
 3. En Vercel: **Add New → Project**, importa el repositorio. Vercel detecta
    Vite solo (build `npm run build`, salida `dist`). No hay que definir
    ninguna variable de entorno. Pulsa **Deploy**.
-4. Cuando tengas el dominio real (por ejemplo `excel-repair-text.vercel.app`),
-   haz buscar y reemplazar de `excel-repair-text.example` por tu dominio en:
-   `index.html`, `acerca-de/index.html`, `privacidad/index.html`,
-   `licencia/index.html`, `public/robots.txt` y `public/sitemap.xml`.
-   Es un marcador reservado (`.example` no pertenece a nadie) para que la
-   canonical y la og-image no apunten a un sitio ajeno mientras tanto.
-   Sube el cambio y Vercel redespliega solo.
+4. El dominio real ya está aplicado en canonical, Open Graph, JSON-LD,
+   `public/robots.txt` y `public/sitemap.xml`:
+   https://excel-repair-text.vercel.app/
 5. Opcional: enlázala desde el hub añadiendo su entrada al catálogo, y
-   envía el sitemap en Google Search Console.
+   envía el sitemap en Google Search Console (la etiqueta de verificación
+   ya va en las cuatro páginas).
 
 La CI de GitHub ejecuta en cada push y PR: `npm ci`, auditoría de
 dependencias de producción, typecheck, tests y build. Dependabot propone
@@ -62,11 +59,10 @@ solo actualizaciones menores y parches (nunca saltos mayores).
 La página de Privacidad es la política del autor (analítica privada en
 Cloudflare Workers, sin cookies de terceros), con una sección añadida que
 deja claro que los archivos se procesan en el navegador y no se suben.
-Ojo: esta versión todavía **no lleva el script del tracker**, así que la
-política describe una analítica que la app aún no ejecuta. Para cerrarlo,
-pásame tu script (con su `data-app` y su clave) y lo inserto tal cual en
-las cuatro páginas, permitiendo su dominio en la CSP de `vercel.json`; o,
-si prefieres publicarla sin analítica, adapto la política a esa realidad.
+El script del tracker del dashboard (`data-app="excel-repair-text"`) va
+insertado tal cual en las cuatro páginas, y la CSP de `vercel.json` permite
+su origen en `script-src` y `connect-src`. Solo cuenta visitas: nunca ve
+el archivo que reparas.
 
 ## Licencia
 
