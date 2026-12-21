@@ -43,7 +43,7 @@ const HEADER_RULES: { profile: ProfileKind; pattern: RegExp }[] = [
   {
     profile: 'identificador',
     pattern:
-      /\b(id|codigo|cod|ref|referencia|dni|nie|cif|nif|iban|cuenta|telefono|movil|cp|expediente|matricula|serie|sku|ean|isbn|tarjeta|nº|num\.?|numero de|factura|pedido|albaran)\b|codigo postal/,
+      /\b(id|codigo|cod|ref|referencia|dni|nie|cif|nif|iban|cuenta|telefono|movil|cp|expediente|matricula|serie|sku|ean|isbn|tarjeta|nº|num\.?|numero de|factura|pedido|albaran|soc\.?)\b|codigo postal/,
   },
   {
     profile: 'cantidad',
@@ -74,6 +74,21 @@ export function detectLocale(texts: string[]): Locale | 'mixto' | '—' {
   if (es / total >= 0.7) return 'es-ES';
   if (en / total >= 0.7) return 'en-US';
   return 'mixto';
+}
+
+/**
+ * Columna de códigos largos: enteros de 9+ dígitos y la misma longitud
+ * (cuentas contables tipo 6010000000). Convertirlos a número no cambia el
+ * valor, pero sí el tipo y la presentación: se protegen como identificadores.
+ */
+function isLongCodeColumn(texts: string[]): boolean {
+  const codes = texts.filter((t) => /^\d{9,}$/.test(cleanText(t)));
+  // El ratio se mide sobre las celdas numéricas: en un balance la misma
+  // columna lleva etiquetas de sección en texto entre las cuentas.
+  const numeric = texts.filter((t) => looksNumeric(t));
+  if (codes.length < 3 || codes.length / Math.max(numeric.length, 1) < 0.8) return false;
+  const lengths = new Set(codes.map((t) => cleanText(t).length));
+  return lengths.size === 1;
 }
 
 export function columnLetter(col: number): string {
@@ -117,7 +132,8 @@ function profileColumn(
       ratio((t) => looksNumeric(t)) >= 0.8
     ) {
       profile = 'identificador';
-    } else if (ratio((t) => looksNumeric(t)) >= 0.6) profile = 'numero';
+    } else if (isLongCodeColumn(texts)) profile = 'identificador';
+    else if (ratio((t) => looksNumeric(t)) >= 0.6) profile = 'numero';
     else profile = 'texto';
   }
 
@@ -145,11 +161,12 @@ export function analyzeGrid(
   const rowCount = grid.length;
   const colCount = grid.reduce((max, row) => Math.max(max, row.length), 0);
 
-  // Cabecera: la fila más «de títulos» entre las cinco primeras, para saltar
+  // Cabecera: la fila más «de títulos» entre las diez primeras, para saltar
+  // bloques de título de informes (p. ej. SAP, cabecera en la fila 6) y
   // una posible fila de título general sobre la tabla.
   let headerRow = -1;
   let headerScore = 0;
-  for (let r = 0; r < Math.min(rowCount, 5); r++) {
+  for (let r = 0; r < Math.min(rowCount, 10); r++) {
     const filled = grid[r].filter(
       (c) => c.number !== null || (c.text !== null && c.text.trim() !== ''),
     );

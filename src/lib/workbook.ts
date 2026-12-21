@@ -142,15 +142,39 @@ export async function analyzeFile(
       sheets: [sheet],
       changes,
       counts: countChanges(changes),
-      warnings:
-        extension === 'xls'
+      warnings: [
+        ...(extension === 'xls'
           ? [
               'Este .xls no era un Excel de verdad: es texto tabulado disfrazado. ' +
                 'Se convertirá a un .xlsx auténtico con los valores ya reparados.',
             ]
-          : [],
+          : []),
+        ...irregularColumnsWarning(grid),
+      ],
     },
   };
+}
+
+/**
+ * Informe maquetado con tabuladores: las filas no comparten número de
+ * columnas. No es un error, pero conviene revisar la vista previa con ojo
+ * porque las cabeceras pueden no alinearse con los datos.
+ */
+function irregularColumnsWarning(grid: string[][]): string[] {
+  const counts = grid
+    .filter((row) => row.some((cell) => cell.trim() !== ''))
+    .map((row) => row.length);
+  if (counts.length === 0) return [];
+  const distinct = new Set(counts);
+  const spread = Math.max(...counts) - Math.min(...counts);
+  if (distinct.size >= 4 && spread >= 4) {
+    return [
+      'Las filas no tienen todas el mismo número de columnas: parece un informe ' +
+        'maquetado con tabuladores. Revisa la vista previa antes de aplicar, ' +
+        'sobre todo que cada importe cae en su columna.',
+    ];
+  }
+  return [];
 }
 
 function countChanges(changes: CellChange[]): Analysis['counts'] {

@@ -54,20 +54,40 @@ export function delimiterName(delimiter: string): string {
   return { '\t': 'tabulador', ';': 'punto y coma', ',': 'coma', '|': 'barra vertical' }[delimiter] ?? delimiter;
 }
 
-/** Elige el separador que da filas con un número de columnas más consistente. */
+/**
+ * Elige el separador de columnas. Ojo con los informes tabulados tipo SAP:
+ * los importes llevan coma decimal en casi todas las filas y los tabuladores
+ * de maquetación varían por fila, así que la coma parece «más consistente»
+ * que el tabulador. Pero una coma entre dos dígitos es un decimal, no un
+ * separador: partir por ella trocea cada importe (107.810,02 -> 107.810 | 02).
+ */
 export function detectDelimiter(text: string): string {
-  const lines = text.split(/\r\n|\r|\n/).filter((l) => l.trim() !== '').slice(0, 30);
+  const lines = text.split(/\r\n|\r|\n/).filter((l) => l.trim() !== '').slice(0, 200);
   let best = ';';
-  let bestScore = -1;
+  let bestScore = -Infinity;
   for (const delimiter of DELIMITERS) {
-    const counts = lines.map((line) => countOutsideQuotes(line, delimiter));
+    const stats = lines.map((line) => countOutsideQuotes(line, delimiter));
+    const counts = stats.map((s) => s.count);
     const withDelimiter = counts.filter((c) => c > 0);
     if (withDelimiter.length === 0) continue;
     const mode = mostCommon(withDelimiter);
     const consistent = withDelimiter.filter((c) => c === mode).length;
-    // Premia consistencia entre filas y número de columnas; el tabulador
-    // gana los empates porque es la firma del .xls defectuoso.
-    const score = consistent * 100 + mode + (delimiter === '\t' ? 0.5 : 0);
+    const total = counts.reduce((sum, c) => sum + c, 0);
+    const betweenDigits = stats.reduce((sum, s) => sum + s.betweenDigits, 0);
+    const decimalRatio = total > 0 ? betweenDigits / total : 0;
+
+    let score =
+      consistent * 10 +
+      mode * 2 +
+      (withDelimiter.length / Math.max(lines.length, 1)) * 20;
+    // Separador que casi siempre va entre dígitos: es el decimal, no columnas.
+    if (decimalRatio > 0.5) score -= 1000;
+    else score -= decimalRatio * 40;
+    // Tabulador presente en buena parte de las filas: firma del .xls
+    // defectuoso y de los informes tabulados, aunque varíe por fila.
+    if (delimiter === '\t' && withDelimiter.length / lines.length >= 0.3 && mode >= 2) {
+      score += 60;
+    }
     if (score > bestScore) {
       bestScore = score;
       best = delimiter;
@@ -76,17 +96,26 @@ export function detectDelimiter(text: string): string {
   return best;
 }
 
-function countOutsideQuotes(line: string, delimiter: string): number {
+function countOutsideQuotes(
+  line: string,
+  delimiter: string,
+): { count: number; betweenDigits: number } {
   let count = 0;
+  let betweenDigits = 0;
   let inQuotes = false;
   for (let i = 0; i < line.length; i++) {
     const ch = line[i];
     if (ch === '"') {
       if (inQuotes && line[i + 1] === '"') i++;
       else inQuotes = !inQuotes;
-    } else if (ch === delimiter && !inQuotes) count++;
+    } else if (ch === delimiter && !inQuotes) {
+      count++;
+      if (/\d/.test(line[i - 1] ?? '') && /\d/.test(line[i + 1] ?? '')) {
+        betweenDigits++;
+      }
+    }
   }
-  return count;
+  return { count, betweenDigits };
 }
 
 function mostCommon(values: number[]): number {
