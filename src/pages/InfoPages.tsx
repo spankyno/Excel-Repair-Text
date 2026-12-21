@@ -30,6 +30,8 @@ export function AcercaDe() {
           alt="Excel Repair Text: repara archivos Excel y convierte texto en números"
           width={1200}
           height={630}
+          fetchPriority="high"
+          decoding="async"
         />
         <ul className="about-facts">
           <li>
@@ -203,6 +205,40 @@ export function AcercaDe() {
             <a href="https://aitorsanchez.pages.dev/">su blog</a> o escribirle desde{' '}
             <a href="https://aitorsanchez.pages.dev/contacto/">contacto</a>. El código
             se publica bajo <a href="/licencia/">licencia MIT</a>.
+          </p>
+        </section>
+
+        <section>
+          <p className="section-number">08</p>
+          <h2>Preguntas frecuentes</h2>
+          <h3>¿Por qué Excel no suma mis números?</h3>
+          <p>
+            Porque están guardados como texto, algo frecuente al exportar desde SAP
+            u otros programas. Excel Repair Text los detecta por columna y los
+            convierte en números de verdad, con vista previa antes de aplicar.
+          </p>
+          <h3>¿Se sube mi archivo a algún servidor?</h3>
+          <p>
+            No. Todo el procesamiento ocurre en tu navegador: el archivo no sale de
+            tu equipo, no hay registro y no se almacena su contenido.
+          </p>
+          <h3>¿Qué formatos acepta?</h3>
+          <p>
+            Archivos .xlsx, el .xls defectuoso que en realidad es texto tabulado
+            (UTF-16, ANSI o UTF-8, típico de SAP) y CSV o TSV con detección
+            automática de separador y codificación.
+          </p>
+          <h3>¿Se pierden los estilos o las fórmulas?</h3>
+          <p>
+            No: se conservan estilos, anchos, celdas combinadas, formatos, fórmulas
+            y comentarios, y solo se tocan las celdas reparadas. Los códigos con
+            ceros iniciales y las cuentas contables se protegen para que no se
+            conviertan.
+          </p>
+          <h3>¿Es gratis?</h3>
+          <p>
+            Sí, es gratuito y sin registro, y forma parte de Aitor Hub, la
+            colección de herramientas web de Aitor Sánchez Gutiérrez.
           </p>
         </section>
       </div>
