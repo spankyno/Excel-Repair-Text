@@ -170,7 +170,7 @@ export function analyzeGrid(
   let headerRow = -1;
   let headerScore = 0;
   for (let r = 0; r < Math.min(rowCount, 10); r++) {
-    const filled = grid[r].filter(
+    const filled = (grid[r] ?? []).filter(
       (c) => c.number !== null || (c.text !== null && c.text.trim() !== ''),
     );
     if (filled.length === 0) continue;
@@ -184,31 +184,31 @@ export function analyzeGrid(
     if (headerRow >= 0 && r > headerRow + 1) break;
   }
 
-  const columns: ColumnData[] = [];
-  for (let col = 1; col <= colCount; col++) {
-    const headerCell = headerRow >= 0 ? grid[headerRow][col - 1] : undefined;
+  // Se recorren solo las celdas que existen: una celda suelta en XFD1048576
+  // no puede obligar a visitar miles de millones de posiciones vacías.
+  const columnCells: GridCell[][] = Array.from({ length: colCount }, () => []);
+  grid.forEach((row, r) => {
+    if (r <= headerRow) return;
+    row.forEach((cell, c) => columnCells[c].push(cell));
+  });
+
+  const columns: ColumnData[] = columnCells.map((cells, c) => {
+    const headerCell = headerRow >= 0 ? grid[headerRow][c] : undefined;
     const header =
       headerCell?.text?.trim() ||
-      (headerCell?.number != null ? String(headerCell.number) : `Columna ${columnLetter(col)}`);
-    const dataCells: GridCell[] = [];
-    for (let r = 0; r < rowCount; r++) {
-      if (r <= headerRow) continue;
-      dataCells.push(grid[r][col - 1] ?? emptyCell);
-    }
-    columns.push(profileColumn(header, dataCells));
-  }
+      (headerCell?.number != null ? String(headerCell.number) : `Columna ${columnLetter(c + 1)}`);
+    return profileColumn(header, cells);
+  });
 
   const changes: CellChange[] = [];
-  for (let r = 0; r < rowCount; r++) {
-    if (r <= headerRow) continue;
-    for (let col = 1; col <= colCount; col++) {
-      const cell = grid[r][col - 1];
-      if (!cell || cell.text === null || cell.text.trim() === '') continue;
-      const column = columns[col - 1];
-      const change = decideCell(sheetName, r + 1, col, column, cell.text, options.date1904 ?? false);
+  grid.forEach((row, r) => {
+    if (r <= headerRow) return;
+    row.forEach((cell, c) => {
+      if (cell.text === null || cell.text.trim() === '') return;
+      const change = decideCell(sheetName, r + 1, c + 1, columns[c], cell.text, options.date1904 ?? false);
       if (change) changes.push(change);
-    }
-  }
+    });
+  });
 
   return {
     sheet: {

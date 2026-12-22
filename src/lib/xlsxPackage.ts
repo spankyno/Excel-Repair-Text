@@ -28,8 +28,8 @@ export interface XlsxPackage {
 
 export interface SheetData {
   grid: GridCell[][];
-  /** Celdas que no se pueden convertir sin dañar el libro, con el motivo. */
-  locked: Map<string, string>;
+  /** Rangos que no se pueden convertir sin dañar el libro. */
+  locked: LockedRanges;
   hasFormulas: boolean;
   isProtected: boolean;
 }
@@ -106,8 +106,35 @@ function resolvePath(fromPart: string, target: string): string {
   return parts.join('/');
 }
 
-async function readPart(zip: JSZip, path: string): Promise<string | null> {
-  return (await zip.file(path)?.async('string')) ?? null;
+/** Tope por parte descomprimida: un .xlsx pequeño puede expandirse a gigabytes. */
+export const MAX_PART_BYTES = 300 * 1024 * 1024;
+
+export function readPart(zip: JSZip, path: string, limit = MAX_PART_BYTES): Promise<string | null> {
+  const file = zip.file(path);
+  if (!file) return Promise.resolve(null);
+  return new Promise((resolve, reject) => {
+    // ignoreBOM: la parte se reescribe tal como estaba.
+    const decoder = new TextDecoder('utf-8', { ignoreBOM: true });
+    const chunks: string[] = [];
+    let size = 0;
+    // internalStream existe en JSZip, pero no figura en sus tipos.
+    const stream = (file as unknown as { internalStream(type: 'uint8array'): JSZip.JSZipStreamHelper<Uint8Array> })
+      .internalStream('uint8array');
+    stream
+      .on('data', (chunk) => {
+        size += chunk.length;
+        if (size > limit) {
+          stream.pause();
+          chunks.length = 0;
+          reject(new Error('Este libro es demasiado grande al descomprimirlo; no se ha procesado.'));
+          return;
+        }
+        chunks.push(decoder.decode(chunk, { stream: true }));
+      })
+      .on('error', reject)
+      .on('end', () => resolve(chunks.join('') + decoder.decode()))
+      .resume();
+  });
 }
 
 async function relationships(zip: JSZip, part: string) {
@@ -142,7 +169,8 @@ export async function openPackage(buffer: ArrayBuffer): Promise<XlsxPackage> {
   for (const sheet of elements(workbook, 'sheet')) {
     const id = sheet.attrs.match(/\s[\w.-]+:id\s*=\s*["']([^"']+)["']/)?.[1];
     const rel = rels.find((r) => r.id === id);
-    if (rel?.type === 'worksheet') sheets.push({ name: attr(sheet.attrs, 'name') ?? '', path: rel.path });
+    // Dos hojas no pueden compartir parte: evita procesarla miles de veces.
+    if (rel?.type === 'worksheet' && !sheets.some((x) => x.path === rel.path)) sheets.push({ name: attr(sheet.attrs, 'name') ?? '', path: rel.path });
   }
 
   const sharedPath = rels.find((r) => r.type === 'sharedStrings')?.path;
@@ -227,14 +255,29 @@ export function isDateFormat(code: string): boolean {
   return /[dmyhs]/i.test(code.replace(/"[^"]*"|\\.|\[\$[^\]]*\]|\[(?!h|m|s)[^\]]*\]|General/gi, ''));
 }
 
-function lockRange(locked: Map<string, string>, range: string, reason: string): void {
-  const [a, b = a] = range.split(':');
-  const from = parseRef(a);
-  const to = parseRef(b);
-  // Límite defensivo frente a rangos que abarcan columnas enteras.
-  if ((to.row - from.row + 1) * (to.col - from.col + 1) > 200_000) return;
-  for (let r = from.row; r <= to.row; r++) {
-    for (let c = from.col; c <= to.col; c++) locked.set(toRef(r, c), reason);
+/**
+ * Se guardan los límites de cada rango, no sus celdas: así ninguno queda sin
+ * proteger por grande que sea, ni agota la memoria.
+ */
+export class LockedRanges {
+  private ranges: { top: number; left: number; bottom: number; right: number; reason: string }[] = [];
+
+  add(range: string, reason: string): void {
+    const [a, b = a] = range.split(':');
+    const from = parseRef(a);
+    const to = parseRef(b);
+    this.ranges.push({ top: from.row, left: from.col, bottom: to.row, right: to.col, reason });
+  }
+
+  get(address: string): string | undefined {
+    const { row, col } = parseRef(address);
+    return this.ranges.find(
+      (r) => row >= r.top && row <= r.bottom && col >= r.left && col <= r.right,
+    )?.reason;
+  }
+
+  has(address: string): boolean {
+    return this.get(address) !== undefined;
   }
 }
 
@@ -242,7 +285,7 @@ export async function readSheet(pkg: XlsxPackage, sheet: SheetRef): Promise<Shee
   const xml = await readPart(pkg.zip, sheet.path);
   if (xml === null) throw new Error(`No se han encontrado los datos de la hoja «${sheet.name}».`);
   const grid: GridCell[][] = [];
-  const locked = new Map<string, string>();
+  const locked = new LockedRanges();
   let hasFormulas = false;
 
   // Cabeceras y totales de tablas: Excel exige que sigan siendo texto.
@@ -255,13 +298,13 @@ export async function readSheet(pkg: XlsxPackage, sheet: SheetRef): Promise<Shee
     const from = parseRef(a);
     const to = parseRef(b);
     const reason = 'Cabecera o fila de totales de una tabla de Excel: cambiarla dañaría la tabla.';
-    const headers = Number(attr(table.attrs, 'headerRowCount') ?? 1);
-    const totals = Number(attr(table.attrs, 'totalsRowCount') ?? 0);
+    const headers = Math.min(Number(attr(table.attrs, 'headerRowCount') ?? 1), 1);
+    const totals = Math.min(Number(attr(table.attrs, 'totalsRowCount') ?? 0), 1);
     for (let i = 0; i < headers; i++) {
-      lockRange(locked, `${toRef(from.row + i, from.col)}:${toRef(from.row + i, to.col)}`, reason);
+      locked.add(`${toRef(from.row + i, from.col)}:${toRef(from.row + i, to.col)}`, reason);
     }
     for (let i = 0; i < totals; i++) {
-      lockRange(locked, `${toRef(to.row - i, from.col)}:${toRef(to.row - i, to.col)}`, reason);
+      locked.add(`${toRef(to.row - i, from.col)}:${toRef(to.row - i, to.col)}`, reason);
     }
   }
 
@@ -277,7 +320,7 @@ export async function readSheet(pkg: XlsxPackage, sheet: SheetRef): Promise<Shee
       const ref = attr(formula.attrs, 'ref');
       const kind = attr(formula.attrs, 't');
       if (ref && (kind === 'array' || kind === 'dataTable')) {
-        lockRange(locked, ref, 'Forma parte de una fórmula matricial.');
+        locked.add(ref, 'Forma parte de una fórmula matricial.');
       }
       if (type === 'n' && value) content = { text: null, number: Number(value) };
     } else if (links.has(cell.ref)) {
@@ -293,10 +336,12 @@ export async function readSheet(pkg: XlsxPackage, sheet: SheetRef): Promise<Shee
       if (!isDateFormat(format)) content = { text: null, number: Number(value) };
     }
     if (content === emptyCell || cell.row < 1 || cell.col < 1) continue;
+    if (cell.row > 1_048_576 || cell.col > 16_384) {
+      throw new Error('Este libro tiene celdas fuera de los límites de Excel; no se ha procesado.');
+    }
     while (grid.length < cell.row) grid.push([]);
-    const row = grid[cell.row - 1];
-    while (row.length < cell.col) row.push(emptyCell);
-    row[cell.col - 1] = content;
+    // Fila dispersa: no se rellenan los huecos.
+    grid[cell.row - 1][cell.col - 1] = content;
   }
 
   return {

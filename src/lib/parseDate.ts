@@ -1,4 +1,4 @@
-import { cleanText } from './parseNumber';
+import { cleanText, MAX_VALUE_LENGTH } from './parseNumber';
 
 export interface ParsedDate {
   /** Fecha en UTC; Excel la guarda como número de serie sin zona horaria. */
@@ -44,7 +44,7 @@ const TIME = String.raw`(?:[ T](\d{1,2}):(\d{2})(?::(\d{2}))?)?`;
 /** Interpreta una fecha guardada como texto (formatos habituales en España). */
 export function parseDateText(raw: string, monthFirst = false): ParsedDate | null {
   const s = cleanText(raw);
-  if (!s) return null;
+  if (!s || s.length > MAX_VALUE_LENGTH) return null;
 
   // ISO: 2026-12-21, 2026-12-21 13:45
   let m = s.match(new RegExp(String.raw`^(\d{4})-(\d{1,2})-(\d{1,2})${TIME}$`));

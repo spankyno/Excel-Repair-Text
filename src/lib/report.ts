@@ -4,8 +4,11 @@ import type { Analysis } from './types';
 export function buildReport(analysis: Analysis, enabled: Set<string>): string {
   const escape = (raw: string) => {
     // Evita que Excel ejecute como fórmula un texto venido del archivo.
-    const value = /^([=@\t\r]|[+-](?![\d\s.,€$£%]*$))/.test(raw) ? `'${raw}` : raw;
-    return /[";\r\n]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value;
+    // También tras un separador: un Excel que separe por comas abriría ahí otra celda.
+    const value = raw
+      .replace(/^(?=[=@\t\r]|[+-](?![\d\s.,€$£%]*$))/, "'")
+      .replace(/([,;\t\r\n]["\s]*)(?=[=@]|[+-](?![\d\s.,€$£%]*$))/g, "$1'");
+    return /[",;\t\r\n]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value;
   };
   const lines = ['Hoja;Celda;Columna;Perfil;Estado;Antes;Después;Motivo'];
   for (const change of analysis.changes) {

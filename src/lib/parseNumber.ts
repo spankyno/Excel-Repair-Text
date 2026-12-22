@@ -26,10 +26,16 @@ export function cleanText(raw: string): string {
   return s;
 }
 
+/**
+ * Ningún número o fecha real es tan largo. El tope evita que una celda
+ * preparada a propósito bloquee las expresiones regulares (coste cuadrático).
+ */
+export const MAX_VALUE_LENGTH = 64;
+
 /** ¿Parece un número aunque no se pueda interpretar con seguridad? */
 export function looksNumeric(raw: string): boolean {
   const s = cleanText(raw);
-  if (!/\d/.test(s)) return false;
+  if (s.length > MAX_VALUE_LENGTH || !/\d/.test(s)) return false;
   // Solo dígitos, separadores, signos, moneda, porcentaje y espacios.
   return /^[\d\s.,+\-()€$£%eE]+$/.test(s) || /^\d[\d\s.,]*\s?(EUR|USD|GBP)$/i.test(s);
 }
@@ -62,7 +68,7 @@ function validThousandsGroups(intPart: string, sep: string): boolean {
  */
 export function parseNumericText(raw: string, locale?: Locale): ParsedNumber | null {
   let s = cleanText(raw);
-  if (!s || !/\d/.test(s)) return null;
+  if (!s || s.length > MAX_VALUE_LENGTH || !/\d/.test(s)) return null;
 
   let kind: ParsedNumber['kind'] = 'numero';
   let currency: string | undefined;
