@@ -15,20 +15,21 @@ BOM, ANSI, UTF-8) y CSV/TSV con detección de separador y codificación.
 
 **Límites honestos:** un `.xls` binario antiguo de verdad y los libros con
 macros (`.xlsm`/`.xlsb`) se rechazan con explicación, para no perder nada.
-En un `.xlsx` con gráficos o imágenes incrustados, esos elementos pueden no
-sobrevivir a la reparación (ExcelJS); el resto del libro se conserva.
+Un `.xlsx` no se reconstruye: solo se editan las celdas reparadas (y su estilo)
+dentro del archivo original. ExcelJS se usa únicamente para crear el libro
+cuando la entrada es texto (CSV/TSV/.xls de texto).
 
 ## Desarrollo
 
 ```bash
 npm install
 npm run dev        # desarrollo
-npm test           # Vitest (37 tests)
+npm test           # Vitest
 npm run typecheck
 npm run build      # genera dist/
 ```
 
-Stack: Vite + React + TypeScript, ExcelJS para leer/escribir el libro,
+Stack: Vite + React + TypeScript, JSZip para editar el .xlsx, ExcelJS para crearlo desde texto,
 Lucide para iconos. Sin variables de entorno.
 
 ## Despliegue (GitHub + Vercel gratuitos)

@@ -2,8 +2,11 @@ import type { Analysis } from './types';
 
 /** Informe de reparación en CSV (punto y coma, listo para abrir en Excel). */
 export function buildReport(analysis: Analysis, enabled: Set<string>): string {
-  const escape = (value: string) =>
-    /[";\n]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value;
+  const escape = (raw: string) => {
+    // Evita que Excel ejecute como fórmula un texto venido del archivo.
+    const value = /^([=@\t\r]|[+-](?![\d\s.,€$£%]*$))/.test(raw) ? `'${raw}` : raw;
+    return /[";\r\n]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value;
+  };
   const lines = ['Hoja;Celda;Columna;Perfil;Estado;Antes;Después;Motivo'];
   for (const change of analysis.changes) {
     const estado =

@@ -143,7 +143,7 @@ export function AcercaDe() {
             <div>
               <dt>Libro Excel</dt>
               <dd>
-                ExcelJS para leer y escribir el .xlsx conservando el resto del libro.
+                Edición directa del XML del .xlsx (JSZip): solo cambian las celdas reparadas. ExcelJS crea el libro cuando la entrada es texto.
               </dd>
             </div>
             <div>
@@ -188,10 +188,8 @@ export function AcercaDe() {
           <p>
             Un .xls binario antiguo de verdad y los libros con macros (.xlsm/.xlsb) no
             se procesan, para no perder macros ni datos: guárdalos antes como .xlsx
-            desde Excel o LibreOffice. En un .xlsx con gráficos o imágenes
-            incrustados, esos elementos pueden no sobrevivir a la reparación; el
-            resto del libro se conserva y la vista previa te dice exactamente qué
-            celdas cambian.
+            desde Excel o LibreOffice. En un .xlsx solo se modifican las celdas
+            reparadas y su formato; la vista previa te dice exactamente cuáles son.
           </p>
         </section>
 
@@ -431,7 +429,7 @@ export function Licencia() {
       </p>
       <h2>Librerías de código abierto</h2>
       <p>
-        Excel Repair Text usa ExcelJS, React y Lucide, todas bajo licencia MIT. Su
+        Excel Repair Text usa ExcelJS, JSZip, React y Lucide, todas bajo licencia MIT. Su
         texto completo acompaña a cada librería en el repositorio del proyecto.
       </p>
     </article>

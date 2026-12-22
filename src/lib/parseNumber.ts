@@ -123,7 +123,9 @@ export function parseNumericText(raw: string, locale?: Locale): ParsedNumber | n
     const mantissa = Number(sci[1].replace(',', '.'));
     const value = mantissa * 10 ** Number(sci[2]);
     if (!Number.isFinite(value)) return null;
-    return finish(value, kind, currency, 0, false, true, negative);
+    // «12E4» sin signo ni decimales suele ser una referencia, no notación científica.
+    const unclear = !/[.,]|[eE][+-]/.test(s);
+    return finish(value, kind, currency, 0, unclear, true, negative);
   }
 
   if (!/^[\d.,]+$/.test(s)) return null;
@@ -214,9 +216,18 @@ export function excelFormat(parsed: ParsedNumber): string {
   return `#,##0${decPart}`;
 }
 
+// Crear un Intl.NumberFormat es caro: se reutiliza uno por configuración.
+const formatters = new Map<string, Intl.NumberFormat>();
+function formatter(options: Intl.NumberFormatOptions): Intl.NumberFormat {
+  const key = JSON.stringify(options);
+  let found = formatters.get(key);
+  if (!found) formatters.set(key, (found = new Intl.NumberFormat('es-ES', options)));
+  return found;
+}
+
 /** Cómo se verá el valor ya reparado, para la vista previa. */
 export function displayValue(parsed: ParsedNumber): string {
-  const fmt = new Intl.NumberFormat('es-ES', {
+  const fmt = formatter({
     minimumFractionDigits: Math.min(parsed.decimals, 10),
     maximumFractionDigits: Math.min(Math.max(parsed.decimals, 0), 10),
   });
@@ -224,7 +235,7 @@ export function displayValue(parsed: ParsedNumber): string {
     return `${fmt.format(parsed.value * 100)} %`;
   }
   if (parsed.kind === 'moneda') {
-    const money = new Intl.NumberFormat('es-ES', {
+    const money = formatter({
       style: 'currency',
       currency: parsed.currency === '$' ? 'USD' : parsed.currency === '£' ? 'GBP' : 'EUR',
     });

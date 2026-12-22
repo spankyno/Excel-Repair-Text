@@ -232,8 +232,12 @@ function Tool() {
         setPhase('error');
         return;
       }
-      const buffer = await file.arrayBuffer();
-      startAnalysis(file.name, buffer);
+      try {
+        startAnalysis(file.name, await file.arrayBuffer());
+      } catch {
+        setError('No se ha podido leer el archivo. Ciérralo en otros programas y vuelve a intentarlo.');
+        setPhase('error');
+      }
     },
     [startAnalysis],
   );
@@ -279,6 +283,23 @@ function Tool() {
       );
     });
   }, [sheetChanges, filter, search]);
+
+  // Agrupado una sola vez: antes se recorrían todos los cambios por cada columna y pestaña.
+  const changesByColumn = useMemo(() => {
+    const groups = new Map<string, CellChange[]>();
+    for (const change of analysis?.changes ?? []) {
+      const key = `${change.sheet}\u0000${change.col}`;
+      const group = groups.get(key);
+      if (group) group.push(change);
+      else groups.set(key, [change]);
+    }
+    return groups;
+  }, [analysis]);
+  const changesPerSheet = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const c of analysis?.changes ?? []) counts.set(c.sheet, (counts.get(c.sheet) ?? 0) + 1);
+    return counts;
+  }, [analysis]);
 
   const setVisibleEnabled = useCallback(
     (value: boolean) => {
@@ -435,7 +456,7 @@ function Tool() {
                   >
                     {s.name}
                     <span className="tab-count">
-                      {analysis.changes.filter((c) => c.sheet === s.name).length}
+                      {changesPerSheet.get(s.name) ?? 0}
                     </span>
                   </button>
                 ))}
@@ -447,20 +468,16 @@ function Tool() {
                 {sheet.columns
                   .filter(
                     (c) =>
-                      c.hasNumeric ||
-                      analysis.changes.some(
-                        (change) => change.sheet === c.sheet && change.col === c.col,
-                      ),
+                      c.hasNumeric || changesByColumn.has(`${c.sheet}\u0000${c.col}`),
                   )
                   .map((column) => {
-                    const totals = columnTotals(column, analysis.changes, enabled);
+                    const own = changesByColumn.get(`${column.sheet}\u0000${column.col}`) ?? [];
+                    const totals = columnTotals(column, own, enabled);
                     const showTotals =
                       column.profile !== 'fecha' &&
                       column.profile !== 'identificador' &&
                       (column.hasNumeric ||
-                        analysis.changes.some(
-                          (c) => c.sheet === column.sheet && c.col === column.col && c.kind !== 'fecha' && c.status !== 'protegida',
-                        ));
+                        own.some((c) => c.kind !== 'fecha' && c.status !== 'protegida'));
                     return (
                       <article key={column.col} className="column-card">
                         <header>
@@ -718,8 +735,8 @@ function Tool() {
         <p className="muted small">
           Límites honestos: un .xls binario antiguo de verdad y los libros con macros
           (.xlsm) no se procesan, para no perder nada por el camino; guárdalos antes
-          como .xlsx. Los gráficos e imágenes incrustados pueden no sobrevivir a la
-          reparación de un .xlsx: comprueba el resultado si tu libro los lleva.
+          como .xlsx. En un .xlsx solo se modifican las celdas reparadas; gráficos,
+          imágenes y tablas se conservan.
         </p>
       </section>
     </>

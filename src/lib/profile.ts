@@ -1,4 +1,4 @@
-import { displayDate, parseDateText } from './parseDate';
+import { detectDateOrder, displayDate, parseDateText } from './parseDate';
 import {
   cleanText,
   displayValue,
@@ -43,7 +43,7 @@ const HEADER_RULES: { profile: ProfileKind; pattern: RegExp }[] = [
   {
     profile: 'identificador',
     pattern:
-      /\b(id|codigo|cod|ref|referencia|dni|nie|cif|nif|iban|cuenta|telefono|movil|cp|expediente|matricula|serie|sku|ean|isbn|tarjeta|nº|num\.?|numero de|factura|pedido|albaran|soc\.?)\b|codigo postal/,
+      /(^|\s)(n\.?\s?[º°]|num\.)|\b(id|codigo|cod|ref|referencia|dni|nie|cif|nif|iban|cuenta|telefono|tlf|movil|cp|expediente|matricula|serie|sku|ean|isbn|tarjeta|numero de|factura|pedido|albaran|soc)(es|s)?\b/,
   },
   {
     profile: 'cantidad',
@@ -110,6 +110,7 @@ interface ColumnData {
   numericCells: number;
   existingTotal: number;
   hasNumeric: boolean;
+  dateOrder: 'dmy' | 'mdy' | 'mixto';
 }
 
 function profileColumn(
@@ -145,6 +146,7 @@ function profileColumn(
     numericCells: numericCells.length,
     existingTotal: numericCells.reduce((sum, c) => sum + (c.number ?? 0), 0),
     hasNumeric: numericCells.length > 0,
+    dateOrder: detectDateOrder(texts),
   };
 }
 
@@ -157,6 +159,7 @@ function profileColumn(
 export function analyzeGrid(
   sheetName: string,
   grid: GridCell[][],
+  options: { date1904?: boolean } = {},
 ): { sheet: SheetAnalysis; changes: CellChange[] } {
   const rowCount = grid.length;
   const colCount = grid.reduce((max, row) => Math.max(max, row.length), 0);
@@ -202,7 +205,7 @@ export function analyzeGrid(
       const cell = grid[r][col - 1];
       if (!cell || cell.text === null || cell.text.trim() === '') continue;
       const column = columns[col - 1];
-      const change = decideCell(sheetName, r + 1, col, column, cell.text);
+      const change = decideCell(sheetName, r + 1, col, column, cell.text, options.date1904 ?? false);
       if (change) changes.push(change);
     }
   }
@@ -234,6 +237,7 @@ function decideCell(
   col: number,
   column: ColumnData,
   rawText: string,
+  date1904: boolean,
 ): CellChange | null {
   const before = rawText;
   const base = {
@@ -247,7 +251,7 @@ function decideCell(
     before,
   };
   const numericLike = looksNumeric(rawText);
-  const date = parseDateText(rawText);
+  const date = parseDateText(rawText, column.dateOrder === 'mdy');
 
   // Identificadores: se protegen aunque parezcan números perfectos.
   if (column.profile === 'identificador' && (numericLike || date)) {
@@ -284,15 +288,39 @@ function decideCell(
     };
   }
 
+  /** Lo que no se puede convertir con seguridad no se puede ni marcar. */
+  const locked = (reason: string): CellChange => ({
+    ...base,
+    status: 'protegida',
+    kind: 'numero',
+    after: before,
+    reason,
+    value: 0,
+    format: '@',
+  });
+  if (/^\s*'?\+\d{9,}\s*$/.test(rawText)) {
+    return locked('Parece un teléfono con prefijo internacional.');
+  }
+  const minDate = date1904 ? Date.UTC(1904, 0, 1) : Date.UTC(1900, 2, 1);
+  if (date && date.date.getTime() < minDate) {
+    return locked('Fecha anterior a las que Excel puede representar correctamente.');
+  }
+
   // Fechas texto -> fecha real.
   if (date) {
     return {
       ...base,
-      status: 'convertir',
+      // «1.2.10» puede ser una versión o un capítulo; y si la columna mezcla
+      // día/mes con mes/día, no se adivina.
+      status:
+        /^\d{1,2}\.\d{1,2}\.\d{2}$/.test(cleanText(rawText)) ||
+        (column.dateOrder === 'mixto' && date.ambiguousDayMonth)
+          ? 'dudosa'
+          : 'convertir',
       kind: 'fecha',
       after: displayDate(date),
       reason: date.ambiguousDayMonth
-        ? 'Fecha en texto, interpretada como día/mes/año.'
+        ? `Fecha en texto, interpretada como ${column.dateOrder === 'mdy' ? 'mes/día' : 'día/mes'}/año.`
         : 'Fecha en texto: pasará a fecha real de Excel.',
       value: date.date.toISOString(),
       format: date.hasTime ? 'dd/mm/yyyy hh:mm' : 'dd/mm/yyyy',
@@ -305,15 +333,7 @@ function decideCell(
     column.locale === 'es-ES' || column.locale === 'en-US' ? column.locale : undefined;
   const parsed = parseNumericText(rawText, locale);
   if (!parsed) {
-    return {
-      ...base,
-      status: 'dudosa',
-      kind: 'numero',
-      after: before,
-      reason: 'Parece un número, pero no se puede interpretar con seguridad.',
-      value: 0,
-      format: 'General',
-    };
+    return locked('Parece un número, pero no se puede interpretar: se deja como está.');
   }
 
   const kind =

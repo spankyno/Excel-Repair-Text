@@ -42,7 +42,7 @@ function build(
 const TIME = String.raw`(?:[ T](\d{1,2}):(\d{2})(?::(\d{2}))?)?`;
 
 /** Interpreta una fecha guardada como texto (formatos habituales en España). */
-export function parseDateText(raw: string): ParsedDate | null {
+export function parseDateText(raw: string, monthFirst = false): ParsedDate | null {
   const s = cleanText(raw);
   if (!s) return null;
 
@@ -55,14 +55,15 @@ export function parseDateText(raw: string): ParsedDate | null {
   if (m) {
     const first = +m[1];
     const second = +m[2];
-    if (first <= 12 && second > 12) {
-      // Solo puede ser mes/día (en-US).
-      return build(+m[3], first, second, +(m[4] ?? 0), +(m[5] ?? 0), +(m[6] ?? 0));
+    const ambiguous = first <= 12 && second <= 12 && first !== second;
+    if ((first <= 12 && second > 12) || (monthFirst && ambiguous)) {
+      // Mes/día (en-US).
+      return build(+m[3], first, second, +(m[4] ?? 0), +(m[5] ?? 0), +(m[6] ?? 0), ambiguous);
     }
     return build(
       +m[3], second, first,
       +(m[4] ?? 0), +(m[5] ?? 0), +(m[6] ?? 0),
-      first <= 12 && second <= 12 && first !== second,
+      ambiguous,
     );
   }
 
@@ -76,6 +77,19 @@ export function parseDateText(raw: string): ParsedDate | null {
   }
 
   return null;
+}
+
+/** Orden día/mes que demuestran las fechas inequívocas de una columna. */
+export function detectDateOrder(texts: string[]): 'dmy' | 'mdy' | 'mixto' {
+  let dmy = false;
+  let mdy = false;
+  for (const raw of texts) {
+    const m = cleanText(raw).match(/^(\d{1,2})[/\-.](\d{1,2})[/\-.]\d{2,4}/);
+    if (!m) continue;
+    if (+m[1] > 12 && +m[2] <= 12) dmy = true;
+    if (+m[2] > 12 && +m[1] <= 12) mdy = true;
+  }
+  return mdy ? (dmy ? 'mixto' : 'mdy') : 'dmy';
 }
 
 export function looksLikeDate(raw: string): boolean {

@@ -1,6 +1,7 @@
-import ExcelJS from 'exceljs';
+import type ExcelJS from 'exceljs';
 import { decodeText, delimiterName, detectDelimiter, parseDelimited } from './delimited';
-import { analyzeGrid, emptyCell, type GridCell } from './profile';
+import { analyzeGrid, type GridCell } from './profile';
+import { excelValue, openPackage, patchPackage, readSheet } from './xlsxPackage';
 import type { Analysis, CellChange, ProgressFn } from './types';
 
 export interface LoadedFile {
@@ -26,38 +27,6 @@ export function reportFileName(fileName: string): string {
   return `${base}-informe-reparacion.csv`;
 }
 
-function cellToGrid(cell: ExcelJS.Cell): GridCell {
-  const value = cell.value;
-  if (value === null || value === undefined) return emptyCell;
-  if (typeof value === 'number') return { text: null, number: value };
-  if (typeof value === 'string') return { text: value, number: null };
-  if (value instanceof Date) return emptyCell;
-  if (typeof value === 'object') {
-    if ('formula' in value || 'sharedFormula' in value) {
-      // Las fórmulas no se tocan; su resultado numérico sí cuenta en totales.
-      const result = (value as ExcelJS.CellFormulaValue).result;
-      return { text: null, number: typeof result === 'number' ? result : null };
-    }
-    if ('richText' in value) {
-      return {
-        text: value.richText.map((part) => part.text).join(''),
-        number: null,
-      };
-    }
-    if ('text' in value) {
-      // Hipervínculo: se deja como está.
-      return emptyCell;
-    }
-  }
-  return emptyCell;
-}
-
-async function loadWorkbook(buffer: ArrayBuffer): Promise<ExcelJS.Workbook> {
-  const workbook = new ExcelJS.Workbook();
-  await workbook.xlsx.load(buffer as ExcelJS.Buffer);
-  return workbook;
-}
-
 export async function analyzeFile(
   fileName: string,
   buffer: ArrayBuffer,
@@ -67,6 +36,9 @@ export async function analyzeFile(
   const extension = fileName.split('.').pop()?.toLowerCase() ?? '';
 
   if (startsWith(bytes, OLE_MAGIC)) {
+    if (extension === 'xlsx') {
+      throw new Error('Este libro está cifrado con contraseña. Quítala en Excel (Archivo → Información) y vuelve a traerlo.');
+    }
     throw new Error(
       'Este .xls es un Excel binario antiguo de verdad, no texto disfrazado. ' +
         'Ábrelo en Excel o LibreOffice y guárdalo como .xlsx; luego vuelve a traerlo aquí.',
@@ -81,29 +53,37 @@ export async function analyzeFile(
 
   if (startsWith(bytes, ZIP_MAGIC)) {
     onProgress?.({ phase: 'Leyendo el libro…', pct: 15 });
-    const workbook = await loadWorkbook(buffer);
+    const pkg = await openPackage(buffer);
     const sheets = [];
     const changes: CellChange[] = [];
-    const worksheets = workbook.worksheets;
-    for (let i = 0; i < worksheets.length; i++) {
-      const worksheet = worksheets[i];
+    let hasFormulas = false;
+    const protectedSheets: string[] = [];
+    for (let i = 0; i < pkg.sheets.length; i++) {
+      const ref = pkg.sheets[i];
       onProgress?.({
-        phase: `Analizando la hoja «${worksheet.name}»…`,
-        pct: 20 + Math.round((70 * i) / Math.max(worksheets.length, 1)),
+        phase: `Analizando la hoja «${ref.name}»…`,
+        pct: 20 + Math.round((70 * i) / pkg.sheets.length),
       });
-      const grid: GridCell[][] = [];
-      worksheet.eachRow({ includeEmpty: true }, (row, rowNumber) => {
-        while (grid.length < rowNumber) grid.push([]);
-        const cells: GridCell[] = [];
-        row.eachCell({ includeEmpty: true }, (cell, colNumber) => {
-          while (cells.length < colNumber) cells.push(emptyCell);
-          cells[colNumber - 1] = cellToGrid(cell);
-        });
-        grid[rowNumber - 1] = cells;
-      });
-      const result = analyzeGrid(worksheet.name, grid);
+      const data = await readSheet(pkg, ref);
+      hasFormulas ||= data.hasFormulas;
+      if (data.isProtected) protectedSheets.push(ref.name);
+      const result = analyzeGrid(ref.name, data.grid, { date1904: pkg.date1904 });
       sheets.push(result.sheet);
-      changes.push(...result.changes);
+      for (const change of result.changes) {
+        const reason = data.locked.get(change.address);
+        changes.push(reason ? { ...change, status: 'protegida', after: change.before, reason } : change);
+      }
+    }
+    const warnings: string[] = [];
+    if (pkg.sheets.length === 0) warnings.push('El libro no contiene hojas legibles.');
+    if (protectedSheets.length > 0) {
+      warnings.push(`Hay hojas protegidas (${protectedSheets.join(', ')}): sus celdas también se repararán.`);
+    }
+    if (hasFormulas && changes.some((c) => c.status !== 'protegida')) {
+      warnings.push(
+        'El libro tiene fórmulas. Se recalcularán al abrirlo en Excel; revisa las búsquedas ' +
+          '(BUSCARV, COINCIDIR…) o recuentos que dependan de que un dato sea texto.',
+      );
     }
     onProgress?.({ phase: 'Análisis listo', pct: 100 });
     return {
@@ -113,8 +93,7 @@ export async function analyzeFile(
         sheets,
         changes,
         counts: countChanges(changes),
-        warnings:
-          worksheets.length === 0 ? ['El libro no contiene hojas legibles.'] : [],
+        warnings,
       },
     };
   }
@@ -126,6 +105,12 @@ export async function analyzeFile(
   const delimiter = detectDelimiter(text);
   const grid = parseDelimited(text, delimiter);
   if (grid.length === 0) throw new Error('No se han encontrado filas en el archivo.');
+  if (grid.length > 1_048_576 || grid.some((row) => row.length > 16_384)) {
+    throw new Error('El archivo supera el tamaño máximo de una hoja de Excel; se perderían datos.');
+  }
+  if (grid.some((row) => row.some((cell) => cell.length > 32_767))) {
+    throw new Error('El archivo tiene una celda de más de 32.767 caracteres, que Excel no admite.');
+  }
   onProgress?.({ phase: 'Analizando columnas…', pct: 60 });
   const gridCells: GridCell[][] = grid.map((row) =>
     row.map((cell) => ({ text: cell === '' ? null : cell, number: null })),
@@ -166,7 +151,8 @@ function irregularColumnsWarning(grid: string[][]): string[] {
     .map((row) => row.length);
   if (counts.length === 0) return [];
   const distinct = new Set(counts);
-  const spread = Math.max(...counts) - Math.min(...counts);
+  // Sin «...counts»: con cientos de miles de filas desbordaría la pila.
+  const spread = counts.reduce((a, b) => Math.max(a, b)) - counts.reduce((a, b) => Math.min(a, b));
   if (distinct.size >= 4 && spread >= 4) {
     return [
       'Las filas no tienen todas el mismo número de columnas: parece un informe ' +
@@ -201,49 +187,42 @@ export async function applyRepairs(
     (c) => c.status !== 'protegida' && enabled.has(c.id),
   );
 
-  let workbook: ExcelJS.Workbook;
+  let bytes: Uint8Array;
   if (analysis.sourceKind === 'xlsx') {
-    onProgress?.({ phase: 'Reabriendo el libro original…', pct: 20 });
-    workbook = await loadWorkbook(originalBuffer);
-    onProgress?.({ phase: 'Aplicando reparaciones…', pct: 55 });
-    for (const change of active) {
-      const worksheet = workbook.getWorksheet(change.sheet);
-      if (!worksheet) continue;
-      const cell = worksheet.getCell(change.address);
-      const previousFormat = cell.numFmt;
-      cell.value =
-        change.kind === 'fecha' ? new Date(change.value as string) : (change.value as number);
-      // Se respeta un formato ya puesto (moneda, fecha…); solo se sustituye
-      // el formato de texto/general que impedía operar con la celda.
-      if (!previousFormat || previousFormat === 'General' || previousFormat === '@') {
-        cell.numFmt = change.format;
-      }
-    }
+    onProgress?.({ phase: 'Aplicando reparaciones…', pct: 40 });
+    // Sin nada que cambiar se devuelve el original, byte a byte.
+    bytes =
+      active.length === 0
+        ? new Uint8Array(originalBuffer)
+        : await patchPackage(originalBuffer, active);
   } else {
     onProgress?.({ phase: 'Creando el libro reparado…', pct: 40 });
-    workbook = buildWorkbookFromGrid(loaded.grid ?? [], active, analysis.fileName);
+    const workbook = await buildWorkbookFromGrid(loaded.grid ?? [], active, analysis.fileName);
+    onProgress?.({ phase: 'Generando el archivo…', pct: 85 });
+    bytes = new Uint8Array((await workbook.xlsx.writeBuffer()) as ArrayBuffer);
   }
 
-  onProgress?.({ phase: 'Generando el archivo…', pct: 85 });
-  const out = await workbook.xlsx.writeBuffer();
   onProgress?.({ phase: 'Listo', pct: 100 });
-  // En el navegador ExcelJS devuelve un Uint8Array, no un ArrayBuffer
-  // transferible desde el worker: se copia a un ArrayBuffer propio.
-  const bytes = new Uint8Array(out as ArrayBuffer);
-  const copy = new Uint8Array(bytes.byteLength);
-  copy.set(bytes);
-  return copy.buffer as ArrayBuffer;
+  // Se copia a un ArrayBuffer propio para poder transferirlo desde el worker.
+  return new Uint8Array(bytes).buffer as ArrayBuffer;
 }
 
-function buildWorkbookFromGrid(
+async function buildWorkbookFromGrid(
   grid: string[][],
   active: CellChange[],
   fileName: string,
-): ExcelJS.Workbook {
-  const workbook = new ExcelJS.Workbook();
+): Promise<ExcelJS.Workbook> {
+  // Solo hace falta para entradas de texto: no se carga al reparar un .xlsx.
+  const { default: Excel } = await import('exceljs');
+  const workbook = new Excel.Workbook();
   workbook.creator = 'Excel Repair Text';
-  const base = fileName.replace(/\.[^.]+$/, '').replace(/[\\/?*[\]:]/g, ' ').trim();
-  const worksheet = workbook.addWorksheet((base || 'Datos').slice(0, 31));
+  const base = fileName
+    .replace(/\.[^.]+$/, '')
+    .replace(/[\\/?*[\]:]/g, ' ')
+    .slice(0, 31)
+    .replace(/^['\s]+|['\s]+$/g, '');
+  // «History» es un nombre de hoja reservado por Excel.
+  const worksheet = workbook.addWorksheet(!base || /^history$/i.test(base) ? 'Datos' : base);
   const byAddress = new Map(active.map((c) => [c.address, c]));
 
   grid.forEach((row, r) => {
@@ -252,10 +231,7 @@ function buildWorkbookFromGrid(
       const cell = worksheet.getCell(r + 1, c + 1);
       const change = byAddress.get(cell.address);
       if (change) {
-        cell.value =
-          change.kind === 'fecha'
-            ? new Date(change.value as string)
-            : (change.value as number);
+        cell.value = excelValue(change, false);
         cell.numFmt = change.format;
       } else {
         cell.value = text;
